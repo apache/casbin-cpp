@@ -188,6 +188,26 @@ TEST(TestEnforcer, TestSavePolicyWritesLF) {
     ASSERT_NE(text.find("p, bob, data2, write"), std::string::npos);
 }
 
+TEST(TestEnforcer, TestLoadPolicySkipsByteOrderMark) {
+    std::string policy_path = "casbin_cpp_load_policy_bom.csv";
+    {
+        std::ofstream out(policy_path, std::ios::binary);
+        out << "\xEF\xBB\xBF" << "p, alice, data1, read\r\ng, bob, alice\r\n";
+    }
+
+    casbin::Enforcer e(rbac_model_path, std::make_shared<casbin::FileAdapter>(policy_path));
+    ASSERT_TRUE(e.Enforce({"alice", "data1", "read"}));
+    ASSERT_TRUE(e.Enforce({"bob", "data1", "read"}));
+
+    auto model = casbin::Model::NewModelFromFile(rbac_model_path);
+    casbin::FilteredFileAdapter adapter(policy_path);
+    casbin::Filter filter;
+    filter.P = {"alice"};
+    adapter.LoadFilteredPolicy(model, &filter);
+    ASSERT_TRUE(model->HasPolicy("p", "p", {"alice", "data1", "read"}));
+    std::remove(policy_path.c_str());
+}
+
 TEST(TestEnforcer, TestInvalidPatternInMatcher) {
     auto adapter = std::make_shared<casbin::StringAdapter>("p, alice, /data, (read");
     casbin::Enforcer e(keymatch_model_path, adapter);

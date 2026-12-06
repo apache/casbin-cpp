@@ -84,7 +84,13 @@ void FileAdapter ::LoadPolicyFile(const std::shared_ptr<Model>& model, std::func
     }
 
     std::string line;
+    bool first = true;
     while (getline(in_file, line, '\n')) {
+        // Skip the UTF-8 byte order mark that some editors write at the start of a file.
+        if (first && line.rfind("\xEF\xBB\xBF", 0) == 0) {
+            line.erase(0, 3);
+        }
+        first = false;
         line = Trim(line);
         handler(line, model);
     }

@@ -73,7 +73,12 @@ void FilteredFileAdapter ::loadFilteredPolicyFile(const std::shared_ptr<Model>& 
     }
 
     std::string line;
+    bool first = true;
     while (getline(out_file, line, '\n')) {
+        if (first && line.rfind("\xEF\xBB\xBF", 0) == 0) {
+            line.erase(0, 3);
+        }
+        first = false;
         line = Trim(line);
         if (filterLine(line, filter)) {
             continue;
