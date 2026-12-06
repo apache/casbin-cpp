@@ -75,7 +75,9 @@ void LoadPolicyLine(const std::string& line, const std::shared_ptr<Model>& model
     if (sec_it != model->m.end()) {
         auto ast_it = sec_it->second.assertion_map.find(key);
         if (ast_it != sec_it->second.assertion_map.end() && ast_it->second) {
-            ast_it->second->policy.emplace(std::vector<std::string>(tokens.begin() + 1, tokens.end()));
+            std::vector<std::string> rule(tokens.begin() + 1, tokens.end());
+            if (!ast_it->second->policy.contains(rule)) // skip duplicated policy
+                ast_it->second->policy.emplace(rule);
             return;
         }
     }

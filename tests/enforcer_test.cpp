@@ -208,6 +208,28 @@ TEST(TestEnforcer, TestLoadPolicySkipsByteOrderMark) {
     std::remove(policy_path.c_str());
 }
 
+TEST(TestEnforcer, TestLoadPolicySkipsDuplicateRules) {
+    std::string policy_path = "casbin_cpp_load_policy_duplicates.csv";
+    {
+        std::ofstream out(policy_path, std::ios::binary);
+        out << "p, alice, data1, read\np, bob, data2, write\np, alice, data1, read\ng, bob, alice\ng, bob, alice\n";
+    }
+
+    casbin::Enforcer e(rbac_model_path, std::make_shared<casbin::FileAdapter>(policy_path));
+    ASSERT_EQ(e.GetPolicy().size(), 2);
+    ASSERT_EQ(e.GetGroupingPolicy().size(), 1);
+    ASSERT_TRUE(e.RemovePolicy({"alice", "data1", "read"}));
+    ASSERT_FALSE(e.Enforce({"alice", "data1", "read"}));
+
+    auto model = casbin::Model::NewModelFromFile(rbac_model_path);
+    casbin::FilteredFileAdapter adapter(policy_path);
+    casbin::Filter filter;
+    filter.P = {"alice"};
+    adapter.LoadFilteredPolicy(model, &filter);
+    ASSERT_EQ(model->GetPolicy("p", "p").size(), 1);
+    std::remove(policy_path.c_str());
+}
+
 TEST(TestEnforcer, TestInvalidPatternInMatcher) {
     auto adapter = std::make_shared<casbin::StringAdapter>("p, alice, /data, (read");
     casbin::Enforcer e(keymatch_model_path, adapter);
