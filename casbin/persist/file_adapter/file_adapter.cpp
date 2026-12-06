@@ -96,7 +96,7 @@ void FileAdapter ::SavePolicyFile(std::string text) {
     std::ofstream out_file;
 
     try {
-        out_file.open(this->file_path, std::ios::out);
+        out_file.open(this->file_path, std::ios::out | std::ios::binary);
     } catch (const std::ifstream::failure e) {
         throw IOException("Cannot open file.");
     }

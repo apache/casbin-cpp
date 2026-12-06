@@ -23,6 +23,11 @@
 #include <casbin/persist/string_adapter.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+
 #include "config_path.h"
 
 namespace {
@@ -159,6 +164,28 @@ TEST(TestEnforcer, TestSavePolicyQuotesFields) {
 
     e.AddPolicy({"bob", "data2\np, eve, data3", "read"});
     EXPECT_THROW(e.SavePolicy(), casbin::CasbinAdapterException);
+}
+
+TEST(TestEnforcer, TestSavePolicyWritesLF) {
+    std::string policy_path = (std::filesystem::temp_directory_path() / "casbin_cpp_save_policy_lf.csv").string();
+    {
+        std::ofstream out(policy_path, std::ios::binary);
+        out << "p, alice, data1, read";
+    }
+
+    casbin::Enforcer e(basic_model_path, std::make_shared<casbin::FileAdapter>(policy_path));
+    e.EnableAutoSave(false);
+    e.AddPolicy({"bob", "data2", "write"});
+    e.SavePolicy();
+
+    std::ifstream in(policy_path, std::ios::binary);
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    std::filesystem::remove(policy_path);
+    ASSERT_EQ(text.find('\r'), std::string::npos);
+    ASSERT_EQ(std::count(text.begin(), text.end(), '\n'), 1);
+    ASSERT_NE(text.find("p, alice, data1, read"), std::string::npos);
+    ASSERT_NE(text.find("p, bob, data2, write"), std::string::npos);
 }
 
 TEST(TestEnforcer, TestInvalidPatternInMatcher) {
