@@ -24,7 +24,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <filesystem>
+#include <cstdio>
 #include <fstream>
 #include <iterator>
 
@@ -167,7 +167,7 @@ TEST(TestEnforcer, TestSavePolicyQuotesFields) {
 }
 
 TEST(TestEnforcer, TestSavePolicyWritesLF) {
-    std::string policy_path = (std::filesystem::temp_directory_path() / "casbin_cpp_save_policy_lf.csv").string();
+    std::string policy_path = "casbin_cpp_save_policy_lf.csv";
     {
         std::ofstream out(policy_path, std::ios::binary);
         out << "p, alice, data1, read";
@@ -181,7 +181,7 @@ TEST(TestEnforcer, TestSavePolicyWritesLF) {
     std::ifstream in(policy_path, std::ios::binary);
     std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     in.close();
-    std::filesystem::remove(policy_path);
+    std::remove(policy_path.c_str());
     ASSERT_EQ(text.find('\r'), std::string::npos);
     ASSERT_EQ(std::count(text.begin(), text.end(), '\n'), 1);
     ASSERT_NE(text.find("p, alice, data1, read"), std::string::npos);
