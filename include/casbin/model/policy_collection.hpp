@@ -19,15 +19,16 @@
 
 #pragma once
 
+#include <unordered_map>
 #include <unordered_set>
 #include <optional>
 
 template<>
 struct std::hash<std::vector<std::string>> {
        auto operator()(const std::vector<std::string>& rules) const -> size_t {
-               size_t result = 0;
+               size_t result = rules.size();
                for(const auto& rule : rules)
-                       result ^= std::hash<std::string>{}(rule);
+                       result ^= std::hash<std::string>{}(rule) + 0x9e3779b9 + (result << 6) + (result >> 2);
                return result;
        }
 };
@@ -44,6 +45,11 @@ using PoliciesHashset = std::unordered_set<PolicyValues>;
 private:
     std::optional<PoliciesVector> opt_base_vector;
     std::optional<PoliciesHashset> opt_base_hashset;
+    std::unordered_map<PolicyValues, size_t> vector_index;
+
+    void index_add(const PolicyValues& element);
+    void index_remove(const PolicyValues& element);
+    void rebuild_index();
 
     PoliciesValues(PoliciesVector&& base_collection);
     PoliciesValues(PoliciesHashset&& base_collection);
@@ -104,6 +110,8 @@ public:
     const_iterator end() const;
 
     iterator find(const PolicyValues&);
+    bool contains(const PolicyValues&) const;
+    void replace(const iterator&, const PolicyValues&);
     void clear();
 
     void erase(const iterator&);

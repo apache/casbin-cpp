@@ -21,13 +21,36 @@
 
 
 PoliciesValues::PoliciesValues(PoliciesVector&& base_collection)
-    : opt_base_vector(base_collection), opt_base_hashset({}) {}
+    : opt_base_vector(base_collection), opt_base_hashset({}) {
+    rebuild_index();
+}
 
 PoliciesValues::PoliciesValues(PoliciesHashset&& base_collection)
     : opt_base_vector({}), opt_base_hashset(base_collection) {}
 
 PoliciesValues::PoliciesValues(const std::initializer_list<PolicyValues>& list) 
-	: opt_base_vector(list), opt_base_hashset({}) {}
+	: opt_base_vector(list), opt_base_hashset({}) {
+    rebuild_index();
+}
+
+void PoliciesValues::index_add(const PolicyValues& element) {
+    ++vector_index[element];
+}
+
+void PoliciesValues::index_remove(const PolicyValues& element) {
+    auto it = vector_index.find(element);
+    if (it == vector_index.end())
+        return;
+    if (--it->second == 0)
+        vector_index.erase(it);
+}
+
+void PoliciesValues::rebuild_index() {
+    vector_index.clear();
+    if (opt_base_vector.has_value())
+        for (const auto& element : *opt_base_vector)
+            index_add(element);
+}
 
 PoliciesValues::PoliciesValues(size_t capacity)
     : opt_base_vector(PoliciesVector()), opt_base_hashset({}) {
@@ -61,9 +84,10 @@ bool PoliciesValues::is_hash() const {
 }
 
 void PoliciesValues::emplace(const PolicyValues& element) {
-    if (opt_base_vector.has_value()) 
+    if (opt_base_vector.has_value()) {
         opt_base_vector->push_back(element);
-    else
+        index_add(element);
+    } else
         opt_base_hashset->emplace(element);
 }
 
@@ -108,9 +132,29 @@ PoliciesValues::iterator PoliciesValues::end() {
 }
 
 PoliciesValues::iterator PoliciesValues::find(const PolicyValues& values) {
-    if (opt_base_vector.has_value()) 
+    if (opt_base_vector.has_value()) {
+        if (vector_index.find(values) == vector_index.end())
+            return iterator(opt_base_vector->end());
         return iterator(std::find(opt_base_vector->begin(), opt_base_vector->end(), values));
+    }
     return iterator(opt_base_hashset->find(values));
+}
+
+bool PoliciesValues::contains(const PolicyValues& values) const {
+    if (opt_base_vector.has_value())
+        return vector_index.find(values) != vector_index.end();
+    return opt_base_hashset->find(values) != opt_base_hashset->end();
+}
+
+void PoliciesValues::replace(const iterator& it, const PolicyValues& values) {
+    if (opt_base_vector.has_value()) {
+        index_remove(*it.opt_vector_iterator);
+        *it.opt_vector_iterator = values;
+        index_add(values);
+    } else {
+        opt_base_hashset->erase(it.opt_hashset_iterator);
+        opt_base_hashset->emplace(values);
+    }
 }
 
 void PoliciesValues::clear() {
@@ -118,12 +162,14 @@ void PoliciesValues::clear() {
         opt_base_vector->clear();
     else
         opt_base_hashset->clear();
+    vector_index.clear();
 }
 
 void PoliciesValues::erase(const iterator& it) {
-    if (opt_base_vector.has_value())
+    if (opt_base_vector.has_value()) {
+        index_remove(*it.opt_vector_iterator);
         opt_base_vector->erase(it.opt_vector_iterator);
-    else
+    } else
         opt_base_hashset->erase(it.opt_hashset_iterator);
 }
 

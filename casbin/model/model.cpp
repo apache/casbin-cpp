@@ -269,12 +269,7 @@ PoliciesValues Model::GetFilteredPolicy(const std::string& sec, const std::strin
 
 // HasPolicy determines whether a model has the specified policy rule.
 bool Model::HasPolicy(const std::string& sec, const std::string& p_type, const std::vector<std::string>& rule) {
-    auto& policy = this->m[sec].assertion_map[p_type]->policy;
-    for (const std::vector<std::string>& policy_it : policy)
-        if (rule == policy_it)
-            return true;
-
-    return false;
+    return this->m[sec].assertion_map[p_type]->policy.contains(rule);
 }
 
 // AddPolicy adds a policy rule to the model.
@@ -346,7 +341,7 @@ bool Model::UpdatePolicies(const std::string& sec, const std::string& p_type, co
             policy.emplace(newRule);
     } else {
         for (size_t i = 0; i < positions.size(); i++)
-            *positions[i] = new_rules[i];
+            policy.replace(positions[i], new_rules[i]);
     }
 
     return true;
@@ -356,13 +351,11 @@ bool Model::UpdatePolicies(const std::string& sec, const std::string& p_type, co
 bool Model::RemovePolicy(const std::string& sec, const std::string& p_type, const std::vector<std::string>& rule) {
     // Caching policy by reference for the scope of this function
     auto& policy = m[sec].assertion_map[p_type]->policy;
-    for (auto it = policy.begin(); it != policy.end(); ++it) {
-        if (rule == *it) {
-            policy.erase(it);
-            return true;
-        }
-    }
-    return false;
+    auto it = policy.find(rule);
+    if (!(it != policy.end()))
+        return false;
+    policy.erase(it);
+    return true;
 }
 
 // RemovePolicies removes policy rules from the model.
@@ -370,24 +363,14 @@ bool Model::RemovePolicies(const std::string& sec, const std::string& p_type, co
     // Caching policy by reference for the scope of this function
     auto& policy = this->m[sec].assertion_map[p_type]->policy;
 
-    bool is_equal;
-    for (const std::vector<std::string>& rule : rules) {
-        is_equal = false;
-        for (const std::vector<std::string>& policy_it : policy) {
-            if (rule == policy_it)
-                is_equal = true;
-        }
-        if (!is_equal)
+    for (const std::vector<std::string>& rule : rules)
+        if (!policy.contains(rule))
             return false;
-    }
 
     for (const std::vector<std::string>& rule : rules) {
-        for (auto policy_it = policy.begin(); policy_it != policy.end(); ++policy_it) {
-            if (rule == *policy_it) {
-                policy.erase(policy_it);
-                break;
-            }
-        }
+        auto policy_it = policy.find(rule);
+        if (policy_it != policy.end())
+            policy.erase(policy_it);
     }
 
     return true;
