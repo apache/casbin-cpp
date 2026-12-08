@@ -173,6 +173,39 @@ void PoliciesValues::erase(const iterator& it) {
         opt_base_hashset->erase(it.opt_hashset_iterator);
 }
 
+void PoliciesValues::erase_all(const PoliciesValues& values) {
+    if (!opt_base_vector.has_value()) {
+        for (const PolicyValues& element : values)
+            opt_base_hashset->erase(element);
+        return;
+    }
+
+    std::unordered_map<PolicyValues, size_t> counts;
+    for (const PolicyValues& element : values)
+        if (vector_index.find(element) != vector_index.end())
+            ++counts[element];
+    if (counts.empty())
+        return;
+
+    PoliciesVector& vector = *opt_base_vector;
+    size_t size = 0;
+    for (size_t i = 0; i < vector.size(); ++i) {
+        if (!counts.empty()) {
+            auto it = counts.find(vector[i]);
+            if (it != counts.end()) {
+                if (--it->second == 0)
+                    counts.erase(it);
+                index_remove(vector[i]);
+                continue;
+            }
+        }
+        if (size != i)
+            vector[size] = std::move(vector[i]);
+        ++size;
+    }
+    vector.resize(size);
+}
+
 PoliciesValues::const_iterator::const_iterator(const PoliciesVector::const_iterator& base_iterator_)
     : opt_vector_iterator(base_iterator_), is_vector_iterator(true) {
 

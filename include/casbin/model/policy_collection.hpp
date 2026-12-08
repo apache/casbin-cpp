@@ -115,4 +115,5 @@ public:
     void clear();
 
     void erase(const iterator&);
+    void erase_all(const PoliciesValues&);
 };

@@ -24,6 +24,7 @@
 #include <gtest/gtest.h>
 
 #include <fstream>
+#include <random>
 
 #include "config_path.h"
 
@@ -113,6 +114,40 @@ TEST(TestModel, TestCommentInQuotedMatcherString) {
     casbin::Enforcer e(model, std::make_shared<casbin::StringAdapter>("p, any, data1, read"));
     ASSERT_TRUE(e.Enforce({"a#b", "data1", "read"}));
     ASSERT_FALSE(e.Enforce({"a", "data1", "read"}));
+}
+
+TEST(TestModel, TestEraseAllMatchesEraseLoop) {
+    std::mt19937 random(0);
+    std::vector<std::vector<std::string>> rules;
+    for (int i = 0; i < 300; ++i)
+        rules.push_back({"u" + std::to_string(random() % 50), "r" + std::to_string(random() % 20)});
+
+    for (int round = 0; round < 20; ++round) {
+        PoliciesValues bulk = PoliciesValues::createWithVector();
+        PoliciesValues loop = PoliciesValues::createWithVector();
+        for (const auto& rule : rules) {
+            bulk.emplace(rule);
+            loop.emplace(rule);
+        }
+
+        PoliciesValues victims = PoliciesValues::createWithVector();
+        for (int i = random() % 60; i >= 0; --i)
+            victims.emplace(rules[random() % rules.size()]);
+        victims.emplace({"missing", "rule"});
+
+        for (const auto& victim : victims) {
+            auto it = loop.find(victim);
+            if (it != loop.end())
+                loop.erase(it);
+        }
+        bulk.erase_all(victims);
+
+        std::vector<std::vector<std::string>> bulk_rules(bulk.begin(), bulk.end());
+        std::vector<std::vector<std::string>> loop_rules(loop.begin(), loop.end());
+        ASSERT_EQ(bulk_rules, loop_rules);
+        for (const auto& rule : rules)
+            ASSERT_EQ(bulk.contains(rule), loop.contains(rule));
+    }
 }
 
 } // namespace

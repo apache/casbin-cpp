@@ -367,11 +367,7 @@ bool Model::RemovePolicies(const std::string& sec, const std::string& p_type, co
         if (!policy.contains(rule))
             return false;
 
-    for (const std::vector<std::string>& rule : rules) {
-        auto policy_it = policy.find(rule);
-        if (policy_it != policy.end())
-            policy.erase(policy_it);
-    }
+    policy.erase_all(rules);
 
     return true;
 }
