@@ -33,6 +33,7 @@ private:
     static const std::string DEFAULT_SECTION;
     static const std::string DEFAULT_COMMENT;
     static const std::string DEFAULT_COMMENT_SEM;
+    static const std::string DEFAULT_MULTI_LINE_SEPARATOR;
     static std::mutex mtx_lock;
 
     std::unordered_map<std::string, std::unordered_map<std::string, std::string>> data;
@@ -44,6 +45,15 @@ private:
 
     void Parse(const std::string& f_name);
 
+    /**
+     * parseBuffer reads the configuration from a stream.
+     *
+     * An option can span several lines: a line that ends with a backslash is
+     * continued on the next line. The continued lines are trimmed and joined
+     * with a single space into one logical line, which is then split into the
+     * option and its value. A blank line, a comment or a section header ends
+     * a continued line.
+     */
     void ParseBuffer(std::istream* buf);
 
 public:
