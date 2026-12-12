@@ -21,6 +21,8 @@
 #define CASBIN_CPP_MODEL_EXPRTK_CONFIG
 
 #include <memory>
+#include <mutex>
+#include <unordered_map>
 
 #include "casbin/exprtk/exprtk.hpp"
 #include "casbin/rbac/default_role_manager.h"
@@ -252,24 +254,22 @@ public:
     static std::shared_ptr<exprtk_func_t> GetExprtkFunction(ExprtkFunctionType type, int narg, std::shared_ptr<RoleManager> rm = nullptr) {
         std::string idenfier(narg, 'S');
 
-        // Static map to act as an object pool
+        // A g function holds its role manager, so every call gets a new one. The other functions keep no state, so
+        // a single instance of each is shared.
+        if (type == ExprtkFunctionType::Gfunction)
+            return std::make_shared<ExprtkGFunction>(idenfier, rm);
+
+        static std::mutex pool_mutex;
         static std::unordered_map<std::string, std::shared_ptr<exprtk_func_t>> pool;
 
-        // Create a key for the object pool using the type and identifier
         std::string key = std::to_string(static_cast<int>(type)) + idenfier;
-
-        // Check if the object already exists in the pool
-        if (pool.find(key) != pool.end()) {
-            // If it exists, return the existing object
-            return pool[key];
-        }
+        std::lock_guard<std::mutex> lock(pool_mutex);
+        if (auto it = pool.find(key); it != pool.end())
+            return it->second;
 
         // If it doesn't exist, create a new object
         std::shared_ptr<exprtk_func_t> func = nullptr;
         switch (type) {
-            case ExprtkFunctionType::Gfunction:
-                func = std::make_shared<ExprtkGFunction>(idenfier, rm);
-                break;
             case ExprtkFunctionType::KeyMatch:
                 func = std::make_shared<ExprtkMatchFunction>(idenfier, KeyMatch);
                 break;
@@ -304,12 +304,8 @@ public:
                 func = nullptr;
         }
 
-        // If a new object was created, add it to the pool
-        if (func) {
+        if (func)
             pool[key] = func;
-        }
-        pool.clear();
-        // Return the newly created or existing object
         return func;
     }
 

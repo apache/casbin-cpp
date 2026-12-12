@@ -411,4 +411,27 @@ TEST(TestBuiltInFunctions, TestPatternTokensWithOwnGroups) {
     TestKeyMatch4Fn("/123/x/123", "/{id}/(x|y)/{id}", true);
 }
 
+TEST(TestBuiltInFunctions, TestFunctionFactoryPool) {
+    using casbin::ExprtkFunctionFactory;
+    using casbin::ExprtkFunctionType;
+
+    // Functions without state are created once and shared.
+    auto key_match = ExprtkFunctionFactory::GetExprtkFunction(ExprtkFunctionType::KeyMatch, 2);
+    EXPECT_EQ(key_match, ExprtkFunctionFactory::GetExprtkFunction(ExprtkFunctionType::KeyMatch, 2));
+    EXPECT_NE(key_match, ExprtkFunctionFactory::GetExprtkFunction(ExprtkFunctionType::KeyMatch2, 2));
+    auto key_get2 = ExprtkFunctionFactory::GetExprtkFunction(ExprtkFunctionType::KeyGet2, 3);
+    EXPECT_EQ(key_get2, ExprtkFunctionFactory::GetExprtkFunction(ExprtkFunctionType::KeyGet2, 3));
+
+    // Each g function keeps its own role manager.
+    auto rm1 = std::make_shared<casbin::DefaultRoleManager>(10);
+    auto rm2 = std::make_shared<casbin::DefaultRoleManager>(10);
+    auto g1 = std::dynamic_pointer_cast<casbin::ExprtkGFunction>(ExprtkFunctionFactory::GetExprtkFunction(ExprtkFunctionType::Gfunction, 2, rm1));
+    auto g2 = std::dynamic_pointer_cast<casbin::ExprtkGFunction>(ExprtkFunctionFactory::GetExprtkFunction(ExprtkFunctionType::Gfunction, 2, rm2));
+    ASSERT_NE(g1, nullptr);
+    ASSERT_NE(g2, nullptr);
+    EXPECT_NE(g1, g2);
+    EXPECT_EQ(g1->GetRoleManager(), rm1);
+    EXPECT_EQ(g2->GetRoleManager(), rm2);
+}
+
 } // namespace
