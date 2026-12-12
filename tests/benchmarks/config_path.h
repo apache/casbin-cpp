@@ -47,5 +47,8 @@ static const std::string priority_policy_path = relative_path + "/examples/prior
 static const std::string globmatch_model_path = relative_path + "/examples/globmatch_model.conf";
 static const std::string globmatch_policy_path = relative_path + "/examples/globmatch_policy.csv";
 
+static const std::string abac_model_path = relative_path + "/examples/abac_model.conf";
+static const std::string abac_rule_model_path = relative_path + "/examples/abac_rule_model.conf";
+
 static const std::string rbac_with_pattern_large_scale_model_path = relative_path + "/examples/performance/rbac_with_pattern_large_scale_model.conf";
 static const std::string rbac_with_pattern_large_scale_policy_path = relative_path + "/examples/performance/rbac_with_pattern_large_scale_policy.csv";

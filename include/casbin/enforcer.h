@@ -30,6 +30,7 @@
 #include "casbin/log/log_util.h"
 #include "casbin/model/evaluator.h"
 #include "casbin/model/function.h"
+#include "casbin/model/matcher_index.h"
 #include "casbin/persist/filtered_adapter.h"
 #include "casbin/rbac/role_manager.h"
 
@@ -82,6 +83,10 @@ private:
     bool m_enforce(const std::string& matcher, std::vector<std::string>& explains, std::shared_ptr<IEvaluator> evalator) override;
 
 protected:
+    // m_matcher_index finds the rules that a request can match, unless m_matcher_index_disabled is set.
+    MatcherIndex m_matcher_index;
+    bool m_matcher_index_disabled = false;
+
     // GetPolicyVersion returns the version of the policy, which changes after every change of the policy.
     uint64_t GetPolicyVersion() const;
 

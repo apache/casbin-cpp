@@ -88,6 +88,7 @@
 #include "model/assertion.h"
 #include "model/evaluator.h"
 #include "model/function.h"
+#include "model/matcher_index.h"
 #include "model/model.h"
 
 // util

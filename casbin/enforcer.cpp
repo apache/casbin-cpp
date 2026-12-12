@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <regex>
+#include <typeinfo>
 
 #include "casbin/effect/default_effector.h"
 #include "casbin/enforcer.h"
@@ -99,12 +100,25 @@ bool Enforcer::m_enforce(const std::string& matcher, std::vector<std::string>& e
     SelectedPolicies selected_policies(evalator, matcher, m_model);
     PoliciesValues& p_policy = *selected_policies;
 
-    if (auto policy_len = p_policy.size(); policy_len != 0) {
+    // The rules that the index leaves out cannot match, so the default effector reaches the same decision when it
+    // merges the candidates as a policy of their own. A policy without candidates behaves like a policy of one rule
+    // that does not match, such as its first rule.
+    std::vector<size_t> candidates;
+    bool use_candidates = !m_matcher_index_disabled && !hasEval && p_policy.size() >= MatcherIndex::min_policy_size && m_eft != nullptr &&
+                          typeid(*m_eft) == typeid(DefaultEffector) && typeid(*evalator) == typeid(ExprtkEvaluator) &&
+                          m_matcher_index.Candidates(exp_string, *m_model, static_cast<ExprtkEvaluator&>(*evalator), candidates);
+    if (use_candidates && candidates.empty())
+        candidates.push_back(0);
+
+    if (auto policy_len = use_candidates ? candidates.size() : p_policy.size(); policy_len != 0) {
         policy_effects = std::vector<Effect>(policy_len, Effect::Indeterminate);
         matcher_results = std::vector<float>(policy_len, 0.0f);
 
-        int policy_index = 0;
-        for (auto& p_vals : p_policy ) {
+        auto next_rule = p_policy.begin();
+        for (int policy_index = 0; policy_index < static_cast<int>(policy_len); policy_index++) {
+            const std::vector<std::string>& p_vals = use_candidates ? p_policy.at(candidates[policy_index]) : *next_rule;
+            if (!use_candidates)
+                ++next_rule;
             casbin::LogUtil::LogPrint("Policy Rule: ", p_vals);
             if (p_tokens.size() != p_vals.size()) {
                 throw CasbinEnforcerException("invalid policy size");
@@ -180,8 +194,9 @@ bool Enforcer::m_enforce(const std::string& matcher, std::vector<std::string>& e
             if (effect != Effect::Indeterminate) {
                 break;
             }
-            policy_index++;
         }
+        if (use_candidates && explainIndex != -1)
+            explainIndex = static_cast<int>(candidates[explainIndex]);
 
         casbin::LogUtil::LogPrint("Rule Results: ", policy_effects);
     } else {
@@ -225,7 +240,7 @@ bool Enforcer::m_enforce(const std::string& matcher, std::vector<std::string>& e
 
     logExplains.emplace(explains);
     if (explainIndex != -1 && (p_policy.size() > explainIndex)) {
-        explains = *std::next(p_policy.begin(), explainIndex);
+        explains = p_policy.is_hash() ? *std::next(p_policy.begin(), explainIndex) : p_policy.at(static_cast<size_t>(explainIndex));
         logExplains.emplace(explains);
     }
 
@@ -353,6 +368,7 @@ void Enforcer::Initialize() {
     m_eft = std::make_shared<DefaultEffector>();
     m_watcher = nullptr;
     m_evalator = nullptr;
+    m_matcher_index.Reset();
 
     m_enabled = true;
     m_auto_save = true;

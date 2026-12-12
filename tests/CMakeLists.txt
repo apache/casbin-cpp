@@ -33,6 +33,7 @@ if(CASBIN_BUILD_TEST)
     enforcer_cached_test.cpp
     enforcer_synced_test.cpp
     management_api_test.cpp
+    matcher_index_test.cpp
     model_enforcer_test.cpp
     model_test.cpp
     rbac_api_with_domains_test.cpp

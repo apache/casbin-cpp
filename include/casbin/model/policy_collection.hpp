@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <unordered_map>
 #include <unordered_set>
 #include <optional>
@@ -47,6 +48,16 @@ private:
     std::optional<PoliciesHashset> opt_base_hashset;
     std::unordered_map<PolicyValues, size_t> vector_index;
 
+    // PolicyStamp identifies the content of a collection: it is unique to each change and to each copy.
+    struct PolicyStamp {
+        uint64_t value;
+        PolicyStamp();
+        PolicyStamp(const PolicyStamp&);
+        PolicyStamp& operator=(const PolicyStamp&);
+    };
+    PolicyStamp stamp;
+
+    void touch();
     void index_add(const PolicyValues& element);
     void index_remove(const PolicyValues& element);
     void rebuild_index();
@@ -62,6 +73,10 @@ public:
     size_t size() const;
     bool empty() const;
     bool is_hash() const;
+    // version changes whenever the content of the collection changes.
+    uint64_t version() const;
+    // at returns the rule at position i of a vector collection.
+    const PolicyValues& at(size_t i) const;
     void emplace(const PolicyValues& element);
     class iterator final : std::input_iterator_tag {
         private:

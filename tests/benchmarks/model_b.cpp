@@ -86,34 +86,37 @@ static void BenchmarkRBACModel(benchmark::State& state) {
 
 BENCHMARK(BenchmarkRBACModel);
 
-static void BenchmarkRBACModelSizesSmall(benchmark::State& state) {
-    int num_roles = 100, num_resources = 10, num_users = 1000;
+static void BenchmarkRBACModelSizes(benchmark::State& state, int num_roles, int num_resources, int num_users) {
+    casbin::Enforcer e(rbac_model_path);
 
-    casbin::Enforcer e(rbac_model_path, "", false);
-
+    PoliciesValues p_policies(num_roles);
     for (int i = 0; i < num_roles; ++i)
-        e.AddPolicy({
-            "group-has-a-very-long-name-" + std::to_string(i),
-            "data-has-a-very-long-name-" + std::to_string(i % num_resources),
-            "read"
-        });
+        p_policies.emplace({"group-has-a-very-long-name-" + std::to_string(i), "data-has-a-very-long-name-" + std::to_string(i % num_resources), "read"});
+    e.AddPolicies(p_policies);
 
+    PoliciesValues g_policies(num_users);
     for (int i = 0; i < num_users; ++i)
-        e.AddGroupingPolicy({
-            "user-has-a-very-long-name-" + std::to_string(i),
-            "group-has-a-very-long-name-" + std::to_string(i % num_roles)
-        });
+        g_policies.emplace({"user-has-a-very-long-name-" + std::to_string(i), "group-has-a-very-long-name-" + std::to_string(i % num_roles)});
+    e.AddGroupingPolicies(g_policies);
 
-    int itr = 0;
-    for (auto _ : state)
-        e.Enforce({
-            "user-has-a-very-long-name-" + std::to_string(itr % num_users),
-            "data-has-a-very-long-name-" + std::to_string(itr % num_resources),
-            "read"
-        }), ++itr;
+    // Alternate between things a user can access and things they cannot, over 17 users and roles.
+    std::vector<casbin::DataVector> enforcements(17);
+    for (int i = 0; i < static_cast<int>(enforcements.size()); ++i) {
+        int user_num = num_users / static_cast<int>(enforcements.size()) * i;
+        int role_num = user_num % num_roles;
+        int resource_num = role_num % num_resources;
+        if (i % 2 == 0)
+            resource_num = (resource_num + 1) % num_resources;
+        enforcements[i] = {"user-has-a-very-long-name-" + std::to_string(user_num), "data-has-a-very-long-name-" + std::to_string(resource_num), "read"};
+    }
+
+    size_t i = 0;
+    for (auto _ : state) e.Enforce(enforcements[i++ % enforcements.size()]);
 }
 
-BENCHMARK(BenchmarkRBACModelSizesSmall);
+BENCHMARK_CAPTURE(BenchmarkRBACModelSizes, small, 100, 10, 1000);
+BENCHMARK_CAPTURE(BenchmarkRBACModelSizes, medium, 1000, 100, 10000);
+BENCHMARK_CAPTURE(BenchmarkRBACModelSizes, large, 10000, 1000, 100000);
 
 static void BenchmarkRBACModelSmall(benchmark::State& state) {
     casbin::Enforcer e(rbac_model_path);
@@ -129,6 +132,44 @@ static void BenchmarkRBACModelSmall(benchmark::State& state) {
 }
 
 BENCHMARK(BenchmarkRBACModelSmall);
+
+static void BenchmarkRBACModelMedium(benchmark::State& state) {
+    casbin::Enforcer e(rbac_model_path);
+
+    // 1000 roles, 100 resources.
+    PoliciesValues p_policies(1000);
+    for (int i = 0; i < 1000; ++i) p_policies.emplace({"group" + std::to_string(i), "data" + std::to_string(i / 10), "read"});
+    e.AddPolicies(p_policies);
+
+    // 10000 users.
+    PoliciesValues g_policies(10000);
+    for (int i = 0; i < 10000; ++i) g_policies.emplace({"user" + std::to_string(i), "group" + std::to_string(i / 10)});
+    e.AddGroupingPolicies(g_policies);
+
+    casbin::DataList params = {"user5001", "data99", "read"};
+    for (auto _ : state) e.Enforce(params);
+}
+
+BENCHMARK(BenchmarkRBACModelMedium);
+
+static void BenchmarkRBACModelLarge(benchmark::State& state) {
+    casbin::Enforcer e(rbac_model_path);
+
+    // 10000 roles, 1000 resources.
+    PoliciesValues p_policies(10000);
+    for (int i = 0; i < 10000; ++i) p_policies.emplace({"group" + std::to_string(i), "data" + std::to_string(i / 10), "read"});
+    e.AddPolicies(p_policies);
+
+    // 100000 users.
+    PoliciesValues g_policies(100000);
+    for (int i = 0; i < 100000; ++i) g_policies.emplace({"user" + std::to_string(i), "group" + std::to_string(i / 10)});
+    e.AddGroupingPolicies(g_policies);
+
+    casbin::DataList params = {"user50001", "data999", "read"};
+    for (auto _ : state) e.Enforce(params);
+}
+
+BENCHMARK(BenchmarkRBACModelLarge);
 
 static void BenchmarkRBACModelWithResourceRoles(benchmark::State& state) {
     casbin::Enforcer e(rbac_with_resource_roles_model_path, rbac_with_resource_roles_policy_path, false);
@@ -148,26 +189,24 @@ static void BenchmarkRBACModelWithDomains(benchmark::State& state) {
 
 BENCHMARK(BenchmarkRBACModelWithDomains);
 
-// ------ TODO ------
-// static void BenchmarkABACModel(benchmark::State& state) {
-//     casbin::Enforcer e("examples/abac_model.conf")
-//     data1 := newTestResource("data1", "alice")
+static void BenchmarkABACModel(benchmark::State& state) {
+    casbin::Enforcer e(abac_model_path);
+    casbin::DataMap params = {{"sub", "alice"}, {"obj", std::make_shared<nlohmann::json>(nlohmann::json{{"Name", "data1"}, {"Owner", "alice"}})}, {"act", "read"}};
 
-//     for(auto _ : state) {
-//         _, _ = e.Enforce("alice", data1, "read")
-//     }
-// }
+    for (auto _ : state) e.Enforce(params);
+}
 
-// ------ TODO ------
-// static void BenchmarkABACRuleModel(benchmark::State& state) {
-//     casbin::Enforcer e("examples/abac_model.conf")
-//     data1 := newTestResource("data1", "alice")
+BENCHMARK(BenchmarkABACModel);
 
-//     for(auto _ : state) {
-//         _, _ = e.Enforce("alice", data1, "read")
-//     }
-// }
+static void BenchmarkABACRuleModel(benchmark::State& state) {
+    casbin::Enforcer e(abac_rule_model_path);
+    for (int i = 0; i < 1000; ++i) e.AddPolicy({"r.sub.Age > 20", "data" + std::to_string(i), "read"});
 
+    casbin::DataMap params = {{"sub", std::make_shared<nlohmann::json>(nlohmann::json{{"Name", "alice"}, {"Age", 18}})}, {"obj", "data100"}, {"act", "read"}};
+    for (auto _ : state) e.Enforce(params);
+}
+
+BENCHMARK(BenchmarkABACRuleModel);
 
 static void BenchmarkKeyMatchModel(benchmark::State& state) {
     casbin::Enforcer e(keymatch_model_path, keymatch_policy_path, false);

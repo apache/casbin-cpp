@@ -205,6 +205,15 @@ std::unordered_map<std::string, std::string> ExprtkEvaluator::requestValues() co
     return result;
 }
 
+const std::string* ExprtkEvaluator::GetStringValue(const std::string& identifier) const {
+    auto var = symbol_table.get_stringvar(identifier);
+    return var == nullptr ? nullptr : &var->ref();
+}
+
+const ExprtkGFunction* ExprtkEvaluator::GetGFunction(const std::string& name) const {
+    return dynamic_cast<const ExprtkGFunction*>(symbol_table.get_generic_function(name));
+}
+
 
 void ExprtkEvaluator::AddIdentifier(const std::string& identifier, const std::string& var) {
     if (!symbol_table.symbol_exists(identifier)) {

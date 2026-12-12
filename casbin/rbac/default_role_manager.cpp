@@ -20,6 +20,8 @@
 #ifndef DEFAULT_ROLE_MANAGER_CPP
 #define DEFAULT_ROLE_MANAGER_CPP
 
+#include <unordered_set>
+
 #include "casbin/exception/casbin_rbac_exception.h"
 #include "casbin/rbac/default_role_manager.h"
 
@@ -248,6 +250,47 @@ std::vector<std::string> DefaultRoleManager ::GetRoles(std::string name, std::ve
     }
 
     return roles;
+}
+
+bool DefaultRoleManager ::GetLinkedRoles(const std::string& name, const std::vector<std::string>& domain, std::vector<std::string>& roles) const {
+    roles.clear();
+    if (this->has_pattern || domain.size() > 1)
+        return false;
+
+    roles.push_back(name);
+    std::string prefix = domain.size() == 1 ? domain[0] + "::" : "";
+    auto it = this->all_roles.find(prefix + name);
+    if (it == this->all_roles.end())
+        return true;
+
+    // Small sets are deduplicated by scanning visited, larger ones with a set.
+    std::vector<const Role*> visited{it->second.get()};
+    std::unordered_set<const Role*> seen;
+    std::vector<const Role*> current{it->second.get()};
+    std::vector<const Role*> next;
+    for (int level = 0; level < this->max_hierarchy_level && !current.empty(); level++) {
+        next.clear();
+        for (const Role* role : current) {
+            for (const Role* child : role->roles) {
+                if (seen.empty()) {
+                    if (std::find(visited.begin(), visited.end(), child) != visited.end())
+                        continue;
+                    visited.push_back(child);
+                    if (visited.size() > 16)
+                        seen.insert(visited.begin(), visited.end());
+                } else if (!seen.insert(child).second) {
+                    continue;
+                }
+                next.push_back(child);
+                if (prefix.empty())
+                    roles.push_back(child->name);
+                else if (child->name.compare(0, prefix.size(), prefix) == 0)
+                    roles.push_back(child->name.substr(prefix.size()));
+            }
+        }
+        std::swap(current, next);
+    }
+    return true;
 }
 
 std::vector<std::string> DefaultRoleManager ::GetUsers(std::string name, std::vector<std::string> domain) {

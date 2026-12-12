@@ -19,6 +19,38 @@
 
 #include "casbin/model/policy_collection.hpp"
 
+#include <atomic>
+
+namespace {
+
+uint64_t NextPolicyStamp() {
+    static std::atomic<uint64_t> next{0};
+    return ++next;
+}
+
+} // namespace
+
+PoliciesValues::PolicyStamp::PolicyStamp() : value(NextPolicyStamp()) {}
+
+PoliciesValues::PolicyStamp::PolicyStamp(const PolicyStamp&) : value(NextPolicyStamp()) {}
+
+PoliciesValues::PolicyStamp& PoliciesValues::PolicyStamp::operator=(const PolicyStamp&) {
+    value = NextPolicyStamp();
+    return *this;
+}
+
+void PoliciesValues::touch() {
+    stamp.value = NextPolicyStamp();
+}
+
+uint64_t PoliciesValues::version() const {
+    return stamp.value;
+}
+
+const PolicyValues& PoliciesValues::at(size_t i) const {
+    return (*opt_base_vector)[i];
+}
+
 
 PoliciesValues::PoliciesValues(PoliciesVector&& base_collection)
     : opt_base_vector(base_collection), opt_base_hashset({}) {
@@ -84,6 +116,7 @@ bool PoliciesValues::is_hash() const {
 }
 
 void PoliciesValues::emplace(const PolicyValues& element) {
+    touch();
     if (opt_base_vector.has_value()) {
         opt_base_vector->push_back(element);
         index_add(element);
@@ -147,6 +180,7 @@ bool PoliciesValues::contains(const PolicyValues& values) const {
 }
 
 void PoliciesValues::replace(const iterator& it, const PolicyValues& values) {
+    touch();
     if (opt_base_vector.has_value()) {
         index_remove(*it.opt_vector_iterator);
         *it.opt_vector_iterator = values;
@@ -158,6 +192,7 @@ void PoliciesValues::replace(const iterator& it, const PolicyValues& values) {
 }
 
 void PoliciesValues::clear() {
+    touch();
     if (opt_base_vector.has_value())
         opt_base_vector->clear();
     else
@@ -166,6 +201,7 @@ void PoliciesValues::clear() {
 }
 
 void PoliciesValues::erase(const iterator& it) {
+    touch();
     if (opt_base_vector.has_value()) {
         index_remove(*it.opt_vector_iterator);
         opt_base_vector->erase(it.opt_vector_iterator);
@@ -174,6 +210,7 @@ void PoliciesValues::erase(const iterator& it) {
 }
 
 void PoliciesValues::erase_all(const PoliciesValues& values) {
+    touch();
     if (!opt_base_vector.has_value()) {
         for (const PolicyValues& element : values)
             opt_base_hashset->erase(element);

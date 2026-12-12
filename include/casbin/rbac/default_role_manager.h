@@ -36,6 +36,8 @@ class Role {
 private:
     std::vector<Role*> roles;
 
+    friend class DefaultRoleManager;
+
 public:
     std::string name;
 
@@ -109,6 +111,13 @@ public:
     std::vector<std::string> GetRoles(std::string name, std::vector<std::string> domain = {});
 
     std::vector<std::string> GetUsers(std::string name, std::vector<std::string> domain = {});
+
+    /**
+     * GetLinkedRoles returns name and every role that name inherits within the maximum hierarchy level, that is,
+     * exactly the names n for which HasLink(name, n, domain) is true. It returns false when a matching function is
+     * set, because HasLink then also holds for names that only match a pattern.
+     */
+    bool GetLinkedRoles(const std::string& name, const std::vector<std::string>& domain, std::vector<std::string>& roles) const;
 
     /**
      * printRoles prints all the roles to log.

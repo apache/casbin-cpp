@@ -132,6 +132,12 @@ public:
     void AddNumericIdentifier(const std::string& identifier, numerical_type value);
 
     std::unordered_map<std::string, std::string> requestValues() const override;
+
+    // GetStringValue returns the string variable identifier, or nullptr if there is none.
+    const std::string* GetStringValue(const std::string& identifier) const;
+
+    // GetGFunction returns the g function name that matchers call, or nullptr if name is not a g function.
+    const ExprtkGFunction* GetGFunction(const std::string& name) const;
 };
 } // namespace casbin
 

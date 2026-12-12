@@ -44,6 +44,7 @@ set(CASBIN_SOURCE_FILES
     ip_parser/parser/xtoi.cpp
     model/assertion.cpp
     model/function.cpp
+    model/matcher_index.cpp
     model/model.cpp
     model/evaluator.cpp
     model/policy_collection.cpp

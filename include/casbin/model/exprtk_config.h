@@ -58,6 +58,8 @@ public:
         return true;
     }
 
+    const std::shared_ptr<RoleManager>& GetRoleManager() const { return rm_; }
+
     inline numerical_type operator()(parameter_list_t parameters) override {
         bool res = false;
 
