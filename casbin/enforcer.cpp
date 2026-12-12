@@ -95,7 +95,7 @@ bool Enforcer::m_enforce(const std::string& matcher, std::vector<std::string>& e
     std::vector<float> matcher_results;
 
     Effect effect;
-    int explainIndex;
+    int explainIndex = -1;
 
     SelectedPolicies selected_policies(evalator, matcher, m_model);
     PoliciesValues& p_policy = *selected_policies;

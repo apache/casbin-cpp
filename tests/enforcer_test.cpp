@@ -678,4 +678,21 @@ TEST(TestEnforcer, TestOperatorsInStringLiterals) {
     ASSERT_FALSE(e.Enforce({"a&&b", "data1", "write"}));
 }
 
+// AllowEffector allows every request without naming the rule that allowed it.
+class AllowEffector : public casbin::Effector {
+public:
+    casbin::Effect MergeEffects(const std::string&, const std::vector<casbin::Effect>&, const std::vector<float>&, int, int, int&) override {
+        return casbin::Effect::Allow;
+    }
+};
+
+TEST(TestEnforcerEx, TestEffectorWithoutExplainIndex) {
+    casbin::Enforcer e(basic_model_path, basic_policy_path);
+    e.SetEffector(std::make_shared<AllowEffector>());
+    TestEnforceEx(e, casbin::DataList{"alice", "data1", "read"}, true, {});
+
+    e.ClearPolicy();
+    TestEnforceEx(e, casbin::DataList{"alice", "data1", "read"}, true, {});
+}
+
 } // namespace
