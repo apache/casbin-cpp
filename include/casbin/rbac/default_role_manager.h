@@ -38,6 +38,15 @@ private:
 
     friend class DefaultRoleManager;
 
+    // VisitRoles calls visit once for every role that this role inherits within levels, nearest first, and stops as
+    // soon as visit returns true. It returns whether visit returned true.
+    template <typename Visit>
+    bool VisitRoles(int levels, Visit visit) const;
+
+    // FindRole searches depth first for a role within levels. It returns 1 if it finds the role, 0 if it does not, and
+    // -1 if it gives up after visiting budget roles.
+    int FindRole(const std::string& name, int levels, int& budget) const;
+
 public:
     std::string name;
 
@@ -47,9 +56,9 @@ public:
 
     void DeleteRole(Role* role);
 
-    bool HasRole(std::string name, int hierarchy_level);
+    bool HasRole(const std::string& name, int hierarchy_level);
 
-    bool HasDirectRole(std::string name);
+    bool HasDirectRole(const std::string& name);
 
     std::string ToString();
 

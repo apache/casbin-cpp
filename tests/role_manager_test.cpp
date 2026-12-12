@@ -195,4 +195,36 @@ TEST(TestRoleManager, TestClear) {
     TestRole(rm, "u4", "g3", false);
 }
 
+TEST(TestRoleManager, TestHierarchyLevel) {
+    casbin::DefaultRoleManager rm(10);
+    for (int i = 0; i < 12; i++)
+        rm.AddLink("r" + std::to_string(i), "r" + std::to_string(i + 1));
+
+    // A role inherits the roles at most 10 links away.
+    TestRole(rm, "r0", "r10", true);
+    TestRole(rm, "r0", "r11", false);
+    TestRole(rm, "r1", "r11", true);
+}
+
+TEST(TestRoleManager, TestDenseCyclicRoles) {
+    casbin::DefaultRoleManager rm(10);
+    // Every role inherits every other role, so there are 19^10 paths of 10 links from each role.
+    for (int i = 0; i < 20; i++)
+        for (int j = 0; j < 20; j++)
+            if (i != j)
+                rm.AddLink("r" + std::to_string(i), "r" + std::to_string(j));
+    rm.AddLink("x", "y");
+    rm.AddLink("r19", "c0");
+    for (int i = 0; i < 9; i++)
+        rm.AddLink("c" + std::to_string(i), "c" + std::to_string(i + 1));
+
+    TestRole(rm, "r0", "r19", true);
+    TestRole(rm, "r0", "y", false);
+    TestRole(rm, "r5", "x", false);
+    // c8 is 10 links away from r0 and c9 is 11.
+    TestRole(rm, "r0", "c8", true);
+    TestRole(rm, "r0", "c9", false);
+    TestRole(rm, "r19", "c9", true);
+}
+
 } // namespace

@@ -21,6 +21,7 @@
 #define DEFAULT_ROLE_MANAGER_CPP
 
 #include <algorithm>
+#include <optional>
 #include <unordered_set>
 
 #include "casbin/exception/casbin_rbac_exception.h"
@@ -47,22 +48,76 @@ void Role ::DeleteRole(Role* role) {
     roles.erase(std::remove_if(roles.begin(), roles.end(), [role](const Role* r) { return r->name == role->name; }), roles.end());
 }
 
-bool Role ::HasRole(std::string name, int hierarchy_level) {
-    if (this->name == name)
-        return true;
-
-    if (hierarchy_level <= 0)
-        return false;
-
-    for (int i = 0; i < roles.size(); i++) {
-        if (roles[i]->HasRole(name, hierarchy_level - 1))
+template <typename Visit>
+bool Role ::VisitRoles(int levels, Visit visit) const {
+    // The roles are visited breadth first and each one once, so cycles and roles reached along several paths cost
+    // nothing extra. The visited roles double as the queue. The first ones are kept on the stack and looked up by
+    // scanning, so small hierarchies need no allocation; larger ones are looked up in a hash set.
+    const size_t inline_size = 16;
+    const Role* inline_roles[inline_size];
+    std::vector<const Role*> more_roles;
+    std::optional<std::unordered_set<const Role*>> seen; // MSVC allocates even for an empty set.
+    size_t count = 0;
+    auto at = [&](size_t i) { return i < inline_size ? inline_roles[i] : more_roles[i - inline_size]; };
+    auto add = [&](const Role* role) {
+        if (count < inline_size) {
+            if (std::find(inline_roles, inline_roles + count, role) != inline_roles + count)
+                return false;
+            inline_roles[count++] = role;
             return true;
-    }
+        }
+        if (!seen)
+            seen.emplace(inline_roles, inline_roles + inline_size);
+        if (!seen->insert(role).second)
+            return false;
+        more_roles.push_back(role);
+        count++;
+        return true;
+    };
 
+    add(this);
+    size_t begin = 0;
+    for (int level = 0; level < levels && begin < count; level++) {
+        size_t end = count;
+        for (size_t i = begin; i < end; i++) {
+            for (const Role* child : at(i)->roles) {
+                if (add(child) && visit(child))
+                    return true;
+            }
+        }
+        begin = end;
+    }
     return false;
 }
 
-bool Role ::HasDirectRole(std::string name) {
+int Role ::FindRole(const std::string& name, int levels, int& budget) const {
+    if (levels <= 0)
+        return 0;
+
+    for (const Role* role : roles) {
+        if (--budget < 0)
+            return -1;
+        if (role->name == name)
+            return 1;
+        if (int found = role->FindRole(name, levels - 1, budget); found != 0)
+            return found;
+    }
+    return 0;
+}
+
+bool Role ::HasRole(const std::string& name, int hierarchy_level) {
+    if (this->name == name)
+        return true;
+
+    // A depth-first search needs no bookkeeping, which makes it the fastest on small hierarchies, but it visits a role
+    // once for every path to it. When it gives up, the breadth-first search visits each role once.
+    int budget = 64;
+    if (int found = FindRole(name, hierarchy_level, budget); found >= 0)
+        return found == 1;
+    return VisitRoles(hierarchy_level, [&name](const Role* role) { return role->name == name; });
+}
+
+bool Role ::HasDirectRole(const std::string& name) {
     for (int i = 0; i < roles.size(); i++) {
         if (roles[i]->name == name)
             return true;
@@ -261,33 +316,13 @@ bool DefaultRoleManager ::GetLinkedRoles(const std::string& name, const std::vec
     if (it == this->all_roles.end())
         return true;
 
-    // Small sets are deduplicated by scanning visited, larger ones with a set.
-    std::vector<const Role*> visited{it->second.get()};
-    std::unordered_set<const Role*> seen;
-    std::vector<const Role*> current{it->second.get()};
-    std::vector<const Role*> next;
-    for (int level = 0; level < this->max_hierarchy_level && !current.empty(); level++) {
-        next.clear();
-        for (const Role* role : current) {
-            for (const Role* child : role->roles) {
-                if (seen.empty()) {
-                    if (std::find(visited.begin(), visited.end(), child) != visited.end())
-                        continue;
-                    visited.push_back(child);
-                    if (visited.size() > 16)
-                        seen.insert(visited.begin(), visited.end());
-                } else if (!seen.insert(child).second) {
-                    continue;
-                }
-                next.push_back(child);
-                if (prefix.empty())
-                    roles.push_back(child->name);
-                else if (child->name.compare(0, prefix.size(), prefix) == 0)
-                    roles.push_back(child->name.substr(prefix.size()));
-            }
-        }
-        std::swap(current, next);
-    }
+    it->second->VisitRoles(this->max_hierarchy_level, [&](const Role* role) {
+        if (prefix.empty())
+            roles.push_back(role->name);
+        else if (role->name.compare(0, prefix.size(), prefix) == 0)
+            roles.push_back(role->name.substr(prefix.size()));
+        return false;
+    });
     return true;
 }
 
