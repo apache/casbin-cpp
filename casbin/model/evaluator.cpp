@@ -181,13 +181,19 @@ void ExprtkEvaluator::Clean(AssertionMap& section, bool after_enforce) {
         return;
     }
 
-    this->symbol_table.clear();
-    this->glbl_variable_symbol_table.clear();
-    this->expression_string_ = "";
-    this->functions_.clear();
-    this->built_in_functions_loaded_ = false;
-    this->identifiers_.clear();
-    this->numeric_identifiers_.clear();
+    // The values of the section belong to one request, so they are reset before the next one. The variables stay
+    // registered, so the compiled expression is kept.
+    for (const auto& [key, _] : section.assertion_map) {
+        std::string prefix = key + ".";
+        for (auto& [name, value] : identifiers_) {
+            if (name.compare(0, prefix.size(), prefix) == 0)
+                value->clear();
+        }
+        for (auto& [name, value] : numeric_identifiers_) {
+            if (name.compare(0, prefix.size(), prefix) == 0)
+                *value = 0;
+        }
+    }
 }
 
 void ExprtkEvaluator::AddFunction(const std::string& func_name, std::shared_ptr<exprtk_func_t> func) {

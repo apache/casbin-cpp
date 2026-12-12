@@ -75,6 +75,8 @@ public:
 
     virtual std::string GetString() = 0;
 
+    // Clean resets the values of the section's tokens when after_enforce is true, so that one request does not see
+    // the values of another.
     virtual void Clean(AssertionMap& section, bool after_enforce = true) = 0;
     virtual std::unordered_map<std::string, std::string> requestValues() const = 0;
 };

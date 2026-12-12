@@ -359,6 +359,29 @@ TEST(TestEnforcer, TestJsonDataChangesType) {
     ASSERT_EQ(e.Enforce(casbin::DataMap{{"sub", sub}, {"obj", "/data1"}, {"act", "read"}}), true);
 }
 
+TEST(TestEnforcer, TestMapParamsDoNotCarryOver) {
+    using json = nlohmann::json;
+    casbin::Enforcer e(abac_rule_model_path, abac_rule_policy_path);
+
+    auto sub = std::make_shared<json>(json{{"Name", "alice"}, {"Age", 30}});
+    ASSERT_TRUE(e.Enforce(casbin::DataMap{{"sub", sub}, {"obj", "/data1"}, {"act", "read"}}));
+
+    // A request without Age does not see the Age of the request before it.
+    sub = std::make_shared<json>(json{{"Name", "bob"}});
+    ASSERT_FALSE(e.Enforce(casbin::DataMap{{"sub", sub}, {"obj", "/data1"}, {"act", "read"}}));
+
+    sub = std::make_shared<json>(json{{"Name", "bob"}, {"Age", 16}});
+    ASSERT_FALSE(e.Enforce(casbin::DataMap{{"sub", sub}, {"obj", "/data1"}, {"act", "read"}}));
+    sub = std::make_shared<json>(json{{"Age", 20}});
+    ASSERT_TRUE(e.Enforce(casbin::DataMap{{"sub", sub}, {"obj", "/data1"}, {"act", "read"}}));
+
+    casbin::Enforcer basic(basic_model_path, basic_policy_path);
+    ASSERT_TRUE(basic.Enforce(casbin::DataMap{{"sub", "alice"}, {"obj", "data1"}, {"act", "read"}}));
+    ASSERT_FALSE(basic.Enforce(casbin::DataMap{{"obj", "data1"}, {"act", "read"}}));
+    ASSERT_FALSE(basic.Enforce(casbin::DataMap{{"sub", "bob"}, {"obj", "data1"}, {"act", "read"}}));
+    ASSERT_TRUE(basic.Enforce(casbin::DataMap{{"sub", "alice"}, {"obj", "data1"}, {"act", "read"}}));
+}
+
 TEST(TestEnforcer, TestComplexJsonData) {
     using json = nlohmann::json;
     

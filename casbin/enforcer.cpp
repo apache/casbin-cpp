@@ -688,6 +688,8 @@ bool Enforcer::EnforceExWithMatcher(const std::string& matcher, const DataList& 
         this->m_evalator = std::make_shared<ExprtkEvaluator>();
     }
 
+    // Values of an earlier request that this request does not set are reset.
+    this->m_evalator->Clean(m_model->m["r"], true);
     this->m_evalator->InitialObject("r");
 
     size_t i = 0;
@@ -721,6 +723,8 @@ bool Enforcer::EnforceExWithMatcher(const std::string& matcher, const DataVector
         this->m_evalator = std::make_shared<ExprtkEvaluator>();
     }
 
+    // Values of an earlier request that this request does not set are reset.
+    this->m_evalator->Clean(m_model->m["r"], true);
     this->m_evalator->InitialObject("r");
 
     size_t i = 0;
@@ -747,6 +751,8 @@ bool Enforcer::EnforceExWithMatcher(const std::string& matcher, const DataMap& p
         this->m_evalator = std::make_shared<ExprtkEvaluator>();
     }
 
+    // Values of an earlier request that this request does not set are reset.
+    this->m_evalator->Clean(m_model->m["r"], true);
     this->m_evalator->InitialObject("r");
 
     for (auto [param_name, param_data] : params) {
