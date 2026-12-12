@@ -114,6 +114,15 @@ void ExprtkEvaluator::PushObjectJson(const std::string& target, const std::strin
 }
 
 void ExprtkEvaluator::LoadFunctions() {
+    // The built-in functions are added once and do not replace functions of the same name.
+    if (built_in_functions_loaded_)
+        return;
+    built_in_functions_loaded_ = true;
+
+    auto AddFunction = [this](const std::string& name, std::shared_ptr<exprtk_func_t> func) {
+        if (functions_.count(name) == 0)
+            this->AddFunction(name, func);
+    };
     AddFunction("keyMatch", ExprtkFunctionFactory::GetExprtkFunction(ExprtkFunctionType::KeyMatch, 2));
     AddFunction("keyMatch2", ExprtkFunctionFactory::GetExprtkFunction(ExprtkFunctionType::KeyMatch2, 2));
     AddFunction("keyMatch3", ExprtkFunctionFactory::GetExprtkFunction(ExprtkFunctionType::KeyMatch3, 2));
@@ -127,6 +136,15 @@ void ExprtkEvaluator::LoadFunctions() {
 }
 
 void ExprtkEvaluator::LoadGFunction(std::shared_ptr<RoleManager> rm, const std::string& name, int narg) {
+    // The role manager can change between enforces, and the compiled expression keeps calling the same g function.
+    if (auto it = functions_.find(name); it != functions_.end()) {
+        auto g_function = dynamic_cast<ExprtkGFunction*>(it->second.get());
+        if (g_function != nullptr && g_function->parameter_sequence == std::string(narg, 'S')) {
+            g_function->UpdateRoleManager(rm);
+            return;
+        }
+    }
+
     auto func = ExprtkFunctionFactory::GetExprtkFunction(ExprtkFunctionType::Gfunction, narg, rm);
     this->AddFunction(name, func);
 }
@@ -166,16 +184,44 @@ void ExprtkEvaluator::Clean(AssertionMap& section, bool after_enforce) {
     this->symbol_table.clear();
     this->glbl_variable_symbol_table.clear();
     this->expression_string_ = "";
-    this->Functions.clear();
+    this->functions_.clear();
+    this->built_in_functions_loaded_ = false;
     this->identifiers_.clear();
     this->numeric_identifiers_.clear();
 }
 
 void ExprtkEvaluator::AddFunction(const std::string& func_name, std::shared_ptr<exprtk_func_t> func) {
-    if (func != nullptr) {
-        this->Functions.push_back(func);
+    if (func == nullptr)
+        return;
+
+    auto it = functions_.find(func_name);
+    if (it == functions_.end()) {
+        functions_.emplace(func_name, func);
         symbol_table.add_function(func_name, *func);
+        return;
     }
+    if (it->second == func)
+        return;
+
+    // A symbol table cannot remove a function, so a new function of the same name goes into a new symbol table.
+    it->second = func;
+    this->RebuildSymbolTable();
+}
+
+void ExprtkEvaluator::RebuildSymbolTable() {
+    symbol_table_t table;
+    table.add_constants();
+    for (const auto& [name, value] : identifiers_)
+        table.add_stringvar(name, *value);
+    for (const auto& [name, value] : numeric_identifiers_)
+        table.add_variable(name, *value);
+    for (const auto& [name, func] : functions_)
+        table.add_function(name, *func);
+
+    // The compiled expression goes before the symbol table that it points at.
+    this->expression = expression_t(table);
+    this->expression_string_ = "";
+    this->symbol_table = table;
 }
 
 void ExprtkEvaluator::PrintSymbol() {

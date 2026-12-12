@@ -434,4 +434,24 @@ TEST(TestBuiltInFunctions, TestFunctionFactoryPool) {
     EXPECT_EQ(g2->GetRoleManager(), rm2);
 }
 
+TEST(TestBuiltInFunctions, TestReplaceFunction) {
+    auto evaluator = casbin::ExprtkEvaluator();
+    auto key_match = casbin::ExprtkFunctionFactory::GetExprtkFunction(casbin::ExprtkFunctionType::KeyMatch, 2);
+    auto regex_match = casbin::ExprtkFunctionFactory::GetExprtkFunction(casbin::ExprtkFunctionType::RegexMatch, 2);
+    evaluator.AddFunction("match", key_match);
+    evaluator.AddIdentifier("key1", "/foo/bar");
+    evaluator.AddIdentifier("key2", "/foo/*");
+    evaluator.Eval("match(key1, key2)");
+    EXPECT_TRUE(evaluator.GetBoolean());
+
+    // A function added under a name that is already registered replaces it.
+    evaluator.AddFunction("match", regex_match);
+    evaluator.AddIdentifier("key2", "/foo/b.*");
+    evaluator.Eval("match(key1, key2)");
+    EXPECT_TRUE(evaluator.GetBoolean());
+    evaluator.AddIdentifier("key2", "/foo/*");
+    evaluator.Eval("match(key1, key2)");
+    EXPECT_FALSE(evaluator.GetBoolean());
+}
+
 } // namespace

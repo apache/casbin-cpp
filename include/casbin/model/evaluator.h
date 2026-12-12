@@ -88,12 +88,17 @@ private:
     bool enable_get{false};
     expression_t expression;
     parser_t parser;
-    std::vector<std::shared_ptr<exprtk_func_t>> Functions;
+    std::unordered_map<std::string, std::shared_ptr<exprtk_func_t>> functions_;
+    bool built_in_functions_loaded_{false};
     std::unordered_map<std::string, std::unique_ptr<std::string>> identifiers_;
     std::unordered_map<std::string, std::unique_ptr<numerical_type>> numeric_identifiers_;
 
     // ReleaseExpression drops the compiled expression, so the next Eval compiles it again.
     void ReleaseExpression();
+
+    // RebuildSymbolTable registers the current values and functions in a new symbol table, which replaces a function
+    // that is already registered.
+    void RebuildSymbolTable();
 
 public:
     ExprtkEvaluator() {

@@ -673,6 +673,25 @@ TEST(TestEnforcerEx, TestMapParams) {
 //     ASSERT_TRUE(!EvalAndGetTop(scope, s6));
 // }
 
+TEST(TestEnforcer, TestSetRoleManagerAfterEnforce) {
+    // Small policies are scanned in full, larger ones go through the subject index.
+    for (int extra_rules : {0, 20}) {
+        casbin::Enforcer e(rbac_model_path, rbac_policy_path);
+        for (int i = 0; i < extra_rules; i++)
+            e.AddPolicy({"user" + std::to_string(i), "data" + std::to_string(i), "read"});
+
+        ASSERT_TRUE(e.Enforce({"alice", "data2", "read"}));
+        ASSERT_FALSE(e.Enforce({"bob", "data2", "read"}));
+
+        std::shared_ptr<casbin::RoleManager> rm = std::make_shared<casbin::DefaultRoleManager>(10);
+        rm->AddLink("bob", "data2_admin");
+        e.SetRoleManager(rm);
+
+        ASSERT_FALSE(e.Enforce({"alice", "data2", "read"}));
+        ASSERT_TRUE(e.Enforce({"bob", "data2", "read"}));
+    }
+}
+
 TEST(TestEnforcer, TestOperatorsInStringLiterals) {
     std::shared_ptr<casbin::Model> model = casbin::Model::NewModelFromString(
         "[request_definition]\n"
