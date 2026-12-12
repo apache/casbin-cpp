@@ -215,20 +215,40 @@ const ExprtkGFunction* ExprtkEvaluator::GetGFunction(const std::string& name) co
 }
 
 
+void ExprtkEvaluator::ReleaseExpression() {
+    // The compiled expression points at the symbol table's variables, so it goes before any of them.
+    this->expression = expression_t(this->symbol_table);
+    this->expression_string_ = "";
+}
+
 void ExprtkEvaluator::AddIdentifier(const std::string& identifier, const std::string& var) {
-    if (!symbol_table.symbol_exists(identifier)) {
-        identifiers_[identifier] = std::make_unique<std::string>("");
-        this->symbol_table.add_stringvar(identifier, *identifiers_[identifier]);
+    auto it = identifiers_.find(identifier);
+    if (it == identifiers_.end()) {
+        // A request value can change from a number to a string between requests.
+        if (numeric_identifiers_.count(identifier) != 0) {
+            this->ReleaseExpression();
+            this->symbol_table.remove_variable(identifier);
+            numeric_identifiers_.erase(identifier);
+        }
+        it = identifiers_.emplace(identifier, std::make_unique<std::string>("")).first;
+        this->symbol_table.add_stringvar(identifier, *it->second);
     }
-    symbol_table.get_stringvar(identifier)->ref() = var;
+    *it->second = var;
 }
 
 void ExprtkEvaluator::AddNumericIdentifier(const std::string& identifier, numerical_type value) {
-    if (!symbol_table.symbol_exists(identifier)) {
-        numeric_identifiers_[identifier] = std::make_unique<numerical_type>(0);
-        this->symbol_table.add_variable(identifier, *numeric_identifiers_[identifier]);
+    auto it = numeric_identifiers_.find(identifier);
+    if (it == numeric_identifiers_.end()) {
+        // A request value can change from a string to a number between requests.
+        if (identifiers_.count(identifier) != 0) {
+            this->ReleaseExpression();
+            this->symbol_table.remove_stringvar(identifier);
+            identifiers_.erase(identifier);
+        }
+        it = numeric_identifiers_.emplace(identifier, std::make_unique<numerical_type>(0)).first;
+        this->symbol_table.add_variable(identifier, *it->second);
     }
-    *numeric_identifiers_[identifier] = value;
+    *it->second = value;
 }
 
 } // namespace casbin

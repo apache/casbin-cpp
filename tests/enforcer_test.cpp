@@ -344,6 +344,21 @@ TEST(TestEnforcer, TestJsonData) {
     ASSERT_EQ(e.Enforce(params), false);
 }
 
+TEST(TestEnforcer, TestJsonDataChangesType) {
+    using json = nlohmann::json;
+    casbin::Enforcer e(abac_rule_model_path, abac_rule_policy_path);
+
+    // The same request attribute is a string in one request and a number in the next.
+    auto sub = std::make_shared<json>(json{{"Name", "alice"}, {"Age", 30}});
+    ASSERT_EQ(e.Enforce(casbin::DataMap{{"sub", sub}, {"obj", "/data1"}, {"act", "read"}}), true);
+
+    sub = std::make_shared<json>(json{{"Name", 1}, {"Age", 16}});
+    ASSERT_EQ(e.Enforce(casbin::DataMap{{"sub", sub}, {"obj", "/data1"}, {"act", "read"}}), false);
+
+    sub = std::make_shared<json>(json{{"Name", "bob"}, {"Age", 40}});
+    ASSERT_EQ(e.Enforce(casbin::DataMap{{"sub", sub}, {"obj", "/data1"}, {"act", "read"}}), true);
+}
+
 TEST(TestEnforcer, TestComplexJsonData) {
     using json = nlohmann::json;
     

@@ -92,6 +92,9 @@ private:
     std::unordered_map<std::string, std::unique_ptr<std::string>> identifiers_;
     std::unordered_map<std::string, std::unique_ptr<numerical_type>> numeric_identifiers_;
 
+    // ReleaseExpression drops the compiled expression, so the next Eval compiles it again.
+    void ReleaseExpression();
+
 public:
     ExprtkEvaluator() {
         this->symbol_table.add_constants();
