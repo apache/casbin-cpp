@@ -20,6 +20,7 @@
 #ifndef DEFAULT_ROLE_MANAGER_CPP
 #define DEFAULT_ROLE_MANAGER_CPP
 
+#include <algorithm>
 #include <unordered_set>
 
 #include "casbin/exception/casbin_rbac_exception.h"
@@ -43,10 +44,7 @@ void Role ::AddRole(Role* role) {
 }
 
 void Role ::DeleteRole(Role* role) {
-    for (int i = 0; i < roles.size(); i++) {
-        if (roles[i]->name == role->name)
-            roles.erase(roles.begin() + i);
-    }
+    roles.erase(std::remove_if(roles.begin(), roles.end(), [role](const Role* r) { return r->name == role->name; }), roles.end());
 }
 
 bool Role ::HasRole(std::string name, int hierarchy_level) {
