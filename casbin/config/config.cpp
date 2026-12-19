@@ -60,34 +60,48 @@ void Config::Parse(const std::string& f_name) {
 }
 
 void Config::ParseBuffer(std::istream* buf) {
-    std::string section = "";
-    int line_num = 0;
+    std::string section;
+    std::string buffer;
     std::string line;
-    while (true) {
+    int line_num = 0;
+    int buffer_line_num = 0;
+
+    auto write = [&]() {
+        if (buffer_line_num == 0)
+            return;
+        std::vector<std::string> option_val = Split(buffer, "=", 2);
+        if (option_val.size() != 2)
+            throw IllegalArgumentException("parse the content error : line " + std::to_string(buffer_line_num) + " , " + option_val[0] + " = ?");
+        AddConfig(section, Trim(option_val[0]), Trim(option_val[1]));
+        buffer.clear();
+        buffer_line_num = 0;
+    };
+
+    while (getline(*buf, line)) {
         line_num++;
-        if (getline(*buf, line, '\n')) {
-            if (!line.compare(""))
-                continue;
-        } else
-            break;
-        line = Trim(line);
-        if (line.find(DEFAULT_COMMENT) == 0)
-            continue;
-        else if (line.find(DEFAULT_COMMENT_SEM) == 0)
-            continue;
-        else if (line.find("[") == 0 && EndsWith(line, "]"))
+        Trim(line);
+        if (line.empty() || line.find(DEFAULT_COMMENT) == 0 || line.find(DEFAULT_COMMENT_SEM) == 0) {
+            write();
+        } else if (line.find("[") == 0 && EndsWith(line, "]")) {
+            write();
             section = line.substr(1, line.length() - 2);
-        else {
-            std::vector<std::string> option_val = Split(line, "=", 2);
-            if (option_val.size() != 2) {
-                std::string error = "parse the content error : line " + std::to_string(line_num)  + " , " + option_val[0] + " = ?";
-                throw IllegalArgumentException(error);
+        } else {
+            // A trailing backslash continues the option on the next line.
+            bool continued = line.back() == '\\';
+            if (continued) {
+                line.pop_back();
+                Trim(line);
             }
-            std::string option = Trim(option_val[0]);
-            std::string value = Trim(option_val[1]);
-            AddConfig(section, option, value);
+            if (buffer_line_num == 0)
+                buffer_line_num = line_num;
+            if (!buffer.empty() && !line.empty())
+                buffer += ' ';
+            buffer += line;
+            if (!continued)
+                write();
         }
     }
+    write();
 }
 
 /**

@@ -472,6 +472,19 @@ TEST(TestModelEnforcer, TestRBACModelWithOnlyDeny) {
     TestEnforce(e, evaluator, false);
 }
 
+TEST(TestModelEnforcer, TestRBACModelInMultiLine) {
+    casbin::Enforcer e(rbac_model_in_multi_line_path, rbac_policy_path);
+
+    ASSERT_TRUE(e.Enforce({"alice", "data1", "read"}));
+    ASSERT_FALSE(e.Enforce({"alice", "data1", "write"}));
+    ASSERT_TRUE(e.Enforce({"alice", "data2", "read"}));
+    ASSERT_TRUE(e.Enforce({"alice", "data2", "write"}));
+    ASSERT_FALSE(e.Enforce({"bob", "data1", "read"}));
+    ASSERT_FALSE(e.Enforce({"bob", "data1", "write"}));
+    ASSERT_FALSE(e.Enforce({"bob", "data2", "read"}));
+    ASSERT_TRUE(e.Enforce({"bob", "data2", "write"}));
+}
+
 TEST(TestModelEnforcer, TestRBACModelWithCustomData) {
     casbin::Enforcer e(rbac_model_path, rbac_policy_path);
 

@@ -43,4 +43,58 @@ TEST(TestConfig, TestRedis) {
     ASSERT_EQ(std::string("push2"), values[1]);
 }
 
+TEST(TestConfig, TestMultiLine) {
+    auto config = GetTestConfig();
+    ASSERT_EQ(config->GetString("multi1::name"), "r.sub==p.sub && r.obj==p.obj");
+    ASSERT_EQ(config->GetString("multi2::name"), "r.sub==p.sub && r.obj==p.obj");
+    ASSERT_EQ(config->GetString("multi3::name"), "r.sub==p.sub && r.obj == p.obj && keyMatch(r.act, p.act)");
+    ASSERT_EQ(config->GetString("multi4::name"), "");
+    ASSERT_EQ(config->GetString("multi5::name"), "r.sub==p.sub && r.obj==p.obj");
+}
+
+TEST(TestConfig, TestMultiLineFromText) {
+    auto config = casbin::Config::NewConfigFromText(
+        "[a]\r\n"
+        "crlf = x \\  \r\n"
+        "\t&& y\r\n"
+        "   \n"
+        "comment = x \\\n"
+        "# ends the continued line\n"
+        "inner = a\\b\n"
+        "section = x \\\n"
+        "[b]\n"
+        "key = value");
+    ASSERT_EQ(config->GetString("a::crlf"), "x && y");
+    ASSERT_EQ(config->GetString("a::comment"), "x");
+    ASSERT_EQ(config->GetString("a::inner"), "a\\b");
+    ASSERT_EQ(config->GetString("a::section"), "x");
+    ASSERT_EQ(config->GetString("b::key"), "value");
+
+    try {
+        casbin::Config::NewConfigFromText("[a]\nkey = value\nfoo \\\nbar\n");
+        FAIL();
+    } catch (const casbin::IllegalArgumentException& e) {
+        ASSERT_EQ(std::string(e.what()), "parse the content error : line 3 , foo bar = ?");
+    }
+}
+
+TEST(TestConfig, TestMultiLineMatcher) {
+    auto model = casbin::Model::NewModelFromString(
+        "[request_definition]\n"
+        "r = sub, obj, act\n"
+        "[policy_definition]\n"
+        "p = sub, obj, act\n"
+        "[policy_effect]\n"
+        "e = some(where (p.eft == allow))\n"
+        "[matchers]\n"
+        "m = r.sub == p.sub \\\n"
+        "    && keyMatch(r.obj, p.obj) \\\n"
+        "    && r.act == p.act\n");
+    casbin::Enforcer e(model);
+    e.AddPolicy(std::vector<std::string>{"alice", "/alice_data/*", "GET"});
+    ASSERT_TRUE(e.Enforce(casbin::DataList{"alice", "/alice_data/resource1", "GET"}));
+    ASSERT_FALSE(e.Enforce(casbin::DataList{"alice", "/alice_data/resource1", "POST"}));
+    ASSERT_FALSE(e.Enforce(casbin::DataList{"bob", "/alice_data/resource1", "GET"}));
+}
+
 } // namespace
